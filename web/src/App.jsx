@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Viewer from './Viewer.jsx'
+import Tree, { included } from './Tree.jsx'
 
 export default function App() {
   const [files, setFiles] = useState([])
-  const [thumbs, setThumbs] = useState({})
+  const [off, setOff] = useState(new Set())
   const [index, setIndex] = useState(0)
   const [src, setSrc] = useState(null)
   const [info, setInfo] = useState({})
@@ -12,25 +13,32 @@ export default function App() {
   const run = useRef(0)
   const api = () => window.pywebview.api
   const update = next => setInfo(old => ({ ...old, ...next }))
-  const step = d => setIndex(i => Math.max(0, Math.min(files.length - 1, i + d)))
+  const active = files.map((_, i) => i).filter(i => included(files[i], off))
+  const place = active.indexOf(index)
+  const step = d => { const next = active[place + d]; if (next !== undefined) setIndex(next) }
 
   async function open() {
     const names = await api().open_folder()
     if (!names) return
-    const id = ++run.current
-    setFiles(names); setThumbs({}); setIndex(0); setSrc(null); setBatch(id)
-    for (let i = 0; i < names.length && id === run.current; i++) {
-      const url = await api().thumbnail(i)
-      if (id === run.current) setThumbs(t => ({ ...t, [i]: url }))
+    setFiles(names); setOff(new Set()); setIndex(0); setSrc(null); setBatch(++run.current)
+  }
+
+  function toggle(path) {
+    const next = new Set(off)
+    next.has(path) ? next.delete(path) : next.add(path)
+    setOff(next)
+    if (files.length && !included(files[index], next)) {
+      const first = files.findIndex(f => included(f, next))
+      if (first >= 0) setIndex(first)
     }
   }
 
   useEffect(() => {
     let live = true
     setSrc(null)
-    if (files.length) api().image(index).then(url => live && setSrc(url))
+    if (files.length && active.length) api().image(index).then(url => live && setSrc(url))
     return () => { live = false }
-  }, [batch, index])
+  }, [batch, index, active.length > 0])
 
   useEffect(() => {
     const key = e => {
@@ -42,7 +50,7 @@ export default function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [files])
+  }, [files, index, off])
 
   return (
     <div className="app">
@@ -54,15 +62,11 @@ export default function App() {
         <button onClick={() => setCommand({ type: 'actual' })}>100%</button>
       </header>
       <aside>
-        {files.map((name, i) => (
-          <button key={name} className={i === index ? 'on' : ''} onClick={() => setIndex(i)}>
-            {thumbs[i] ? <img src={thumbs[i]} alt="" /> : <span />}{name}
-          </button>
-        ))}
+        <Tree key={batch} files={files} off={off} index={index} onPick={setIndex} onToggle={toggle} />
       </aside>
       <Viewer src={src} command={command} onInfo={update} />
       <footer>
-        <b>{files.length ? `${files[index]}  (${index + 1} of ${files.length})` : 'Open a folder (Ctrl+O)'}</b>
+        <b>{place >= 0 ? `${files[index]}  (${place + 1} of ${active.length})` : files.length ? 'No folder selected' : 'Open a folder (Ctrl+O)'}</b>
         {info.w > 0 && <span>{info.w} × {info.h}</span>}
         {info.x !== undefined && <span>x {info.x}, y {info.y}</span>}
         <span>{Math.round((info.zoom || 1) * 100)}%</span>
