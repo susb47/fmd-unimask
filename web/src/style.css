@@ -1,0 +1,14 @@
+body { margin: 0; font: 13px "Segoe UI", sans-serif; background: #1e1e1e; color: #ddd; overflow: hidden; }
+.app { display: grid; height: 100vh; grid-template: 36px 1fr 24px / 260px 1fr; }
+header, footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+header { background: #333; }
+footer { background: #007acc; color: #fff; }
+footer b { flex: 1; font-weight: normal; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 10px; cursor: pointer; }
+button:hover { background: #444; }
+aside { background: #252526; overflow: auto; }
+aside button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+aside button.on { background: #094771; }
+aside img, aside span { width: 56px; height: 56px; object-fit: contain; flex: none; }
+main { position: relative; overflow: hidden; min-width: 0; min-height: 0; cursor: grab; touch-action: none; }
+main img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; }
