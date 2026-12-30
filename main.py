@@ -1,5 +1,6 @@
 import base64
 import io
+import os
 from pathlib import Path
 
 import webview
@@ -29,9 +30,11 @@ class Api:
         return self._load(chosen[0]) if chosen else None
 
     def _load(self, folder):
-        self._files = sorted(p for p in Path(folder).iterdir()
-                             if p.is_file() and p.suffix.lower() in EXTENSIONS)
-        return [p.name for p in self._files]
+        root = Path(folder)
+        found = (Path(base) / name for base, _, names in os.walk(root) for name in names)
+        self._files = sorted((p for p in found if p.suffix.lower() in EXTENSIONS),
+                             key=lambda p: p.relative_to(root).as_posix().lower())
+        return [p.relative_to(root).as_posix() for p in self._files]
 
     def thumbnail(self, index):
         return self._safe(index, 96)
